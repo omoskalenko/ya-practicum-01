@@ -52,6 +52,7 @@ entity "devices" as devices {
   serial_number : varchar <<UQ>>
   name : varchar
   protocol : varchar
+  legacy_sensor_id : int
   status : varchar
   last_seen_at : timestamp
   created_at : timestamp
@@ -79,6 +80,12 @@ note right of houses
   MVP: один пользователь -> много домов.
   Future: общий доступ (many-to-many) можно
   сделать через таблицу house_users.
+end note
+
+note right of devices
+  protocol: используется для migrated устройств (как отправлять команды: HTTP/MQTT).
+  legacy_sensor_id: ссылка на ID сенсора в монолите на переходный период
+  (если команды/данные проксируются через legacy API).
 end note
 
 @enduml

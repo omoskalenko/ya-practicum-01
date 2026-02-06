@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Smart Home Monolith API (legacy)
+  version: 1.0.0
+  description: >
+    REST API монолита (As-Is). На переходный период используется для legacy отопления и
+    получения температуры через интеграцию с temperature-api.
+servers:
+  - url: http://smarthome-app:8080
+tags:
+  - name: Sensors
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200': { description: OK }
+  /api/v1/sensors:
+    get:
+      tags: [Sensors]
+      summary: Get all sensors (updates temperature sensors from external API)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Sensor' }
+    post:
+      tags: [Sensors]
+      summary: Create sensor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SensorCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sensor' }
+        '400': { description: Bad request }
+  /api/v1/sensors/{id}:
+    get:
+      tags: [Sensors]
+      summary: Get sensor by id (updates temperature from external API if type=temperature)
+      parameters:
+        - $ref: '#/components/parameters/sensorId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sensor' }
+        '404': { description: Not found }
+    put:
+      tags: [Sensors]
+      summary: Update sensor metadata
+      parameters:
+        - $ref: '#/components/parameters/sensorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SensorUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sensor' }
+        '400': { description: Bad request }
+    delete:
+      tags: [Sensors]
+      summary: Delete sensor
+      parameters:
+        - $ref: '#/components/parameters/sensorId'
+      responses:
+        '200': { description: OK }
+  /api/v1/sensors/{id}/value:
+    patch:
+      tags: [Sensors]
+      summary: Update sensor value and status (used for legacy heating control)
+      parameters:
+        - $ref: '#/components/parameters/sensorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SensorValueUpdate' }
+            examples:
+              heatingOn:
+                value: { value: 1, status: "active" }
+      responses:
+        '200': { description: OK }
+        '400': { description: Bad request }
+        '500': { description: Server error }
+  /api/v1/sensors/temperature/{location}:
+    get:
+      tags: [Sensors]
+      summary: Get temperature by location via external Temperature API
+      parameters:
+        - name: location
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemperatureResponse' }
+        '400': { description: Bad request }
+components:
+  parameters:
+    sensorId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+  schemas:
+    SensorType:
+      type: string
+      enum: [temperature, heating]
+    Sensor:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/SensorType' }
+        location: { type: string }
+        unit: { type: string }
+        value: { type: number }
+        status: { type: string }
+        lastUpdated: { type: string, format: date-time, nullable: true }
+    SensorCreate:
+      type: object
+      required: [name, type, location, unit]
+      properties:
+        name: { type: string }
+        type: { $ref: '#/components/schemas/SensorType' }
+        location: { type: string }
+        unit: { type: string }
+    SensorUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        location: { type: string }
+        unit: { type: string }
+    SensorValueUpdate:
+      type: object
+      required: [value, status]
+      properties:
+        value: { type: number }
+        status: { type: string, example: "active" }
+    TemperatureResponse:
+      type: object
+      properties:
+        location: { type: string }
+        value: { type: number }
+        unit: { type: string }
+        status: { type: string }
+        timestamp: { type: string, format: date-time }
+        description: { type: string }
+

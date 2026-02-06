@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Device Service API
+  version: 1.0.0
+  description: >
+    API микросервиса управления устройствами (Device Management Context).
+    Используется UI/API Gateway и другими сервисами. На переходный период часть команд
+    (legacy heating) проксируются в монолит.
+servers:
+  - url: http://device-service:8080
+tags:
+  - name: Devices
+  - name: Commands
+paths:
+  /v1/devices:
+    post:
+      tags: [Devices]
+      summary: Register device (self-service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCreateRequest'
+            examples:
+              createHeating:
+                value:
+                  house_id: "2f0d2f65-2d03-4f5d-8e9e-7c2d3ad0b9aa"
+                  device_type: HEATING
+                  serial_number: "SN-HEAT-0001"
+                  name: "Heating relay"
+                  protocol: "HTTP"
+                  legacy_sensor_id: 1
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          description: Validation error
+  /v1/devices/{deviceId}:
+    get:
+      tags: [Devices]
+      summary: Get device by id
+      parameters:
+        - $ref: '#/components/parameters/deviceId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '404':
+          description: Not found
+    patch:
+      tags: [Devices]
+      summary: Update device metadata/status
+      parameters:
+        - $ref: '#/components/parameters/deviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DevicePatchRequest'
+            examples:
+              rename:
+                value:
+                  name: "Living room heater"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '404':
+          description: Not found
+  /v1/houses/{houseId}/devices:
+    get:
+      tags: [Devices]
+      summary: List devices for house
+      parameters:
+        - name: houseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
+  /v1/devices/{deviceId}/commands:
+    post:
+      tags: [Commands]
+      summary: Send command to device
+      description: >
+        Для migrated-устройств команда отправляется напрямую (HTTP/MQTT).
+        Для legacy heating — проксируется в монолит через PATCH /api/v1/sensors/{id}/value.
+      parameters:
+        - $ref: '#/components/parameters/deviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+            examples:
+              turnOn:
+                value: { command: turn_on }
+      responses:
+        '200':
+          description: Accepted/Executed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '404':
+          description: Device not found
+components:
+  parameters:
+    deviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    DeviceProtocol:
+      type: string
+      enum: [HTTP, MQTT]
+      description: >
+        Протокол подключения migrated-устройства (как Device Service общается с устройством).
+        Для legacy-устройств (управление через монолит) может быть не задан.
+    DeviceType:
+      type: string
+      enum: [HEATING, TEMPERATURE, LIGHTING, GATE, CAMERA, OTHER]
+    DeviceStatus:
+      type: string
+      enum: [ONLINE, OFFLINE, ACTIVE, INACTIVE]
+    Device:
+      type: object
+      required: [id, house_id, device_type, serial_number, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        house_id: { type: string, format: uuid }
+        module_id: { type: string, format: uuid, nullable: true }
+        device_type: { $ref: '#/components/schemas/DeviceType' }
+        serial_number: { type: string }
+        name: { type: string, nullable: true }
+        protocol:
+          allOf:
+            - $ref: '#/components/schemas/DeviceProtocol'
+          nullable: true
+          description: >
+            Для migrated-устройств используется для маршрутизации/отправки команд (HTTP/MQTT).
+            Для legacy heating (переходный период) команды проксируются в монолит по legacy_sensor_id,
+            поэтому protocol может быть null.
+        status: { $ref: '#/components/schemas/DeviceStatus' }
+        legacy_sensor_id:
+          type: integer
+          nullable: true
+          description: "ID сенсора в монолите для legacy отопления/температуры (переходный период)."
+        created_at: { type: string, format: date-time }
+    DeviceCreateRequest:
+      type: object
+      required: [house_id, device_type, serial_number]
+      properties:
+        house_id: { type: string, format: uuid }
+        device_type: { $ref: '#/components/schemas/DeviceType' }
+        serial_number: { type: string }
+        name: { type: string }
+        protocol:
+          allOf:
+            - $ref: '#/components/schemas/DeviceProtocol'
+          nullable: true
+          description: >
+            Протокол для migrated-устройства. Если устройство legacy и команды/данные идут через монолит,
+            protocol можно не передавать.
+          example: "HTTP"
+        legacy_sensor_id:
+          type: integer
+          nullable: true
+          description: >
+            Если устройство относится к legacy монолиту (например, отопление/температура на переходный период),
+            здесь указывается ID сенсора монолита. Тогда часть команд проксируется в монолит.
+    DevicePatchRequest:
+      type: object
+      properties:
+        name: { type: string }
+        status: { $ref: '#/components/schemas/DeviceStatus' }
+    CommandRequest:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+          enum: [turn_on, turn_off, set_value]
+        value:
+          type: number
+          nullable: true
+          description: "Используется для set_value"
+    CommandResponse:
+      type: object
+      properties:
+        result: { type: string, example: "ok" }
+        routed_to:
+          type: string
+          enum: [direct_device, legacy_monolith]
+

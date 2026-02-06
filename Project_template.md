@@ -265,15 +265,34 @@ ER-диаграмма отражает ключевые сущности эко�
 [ER-диаграмма To-Be в формате PlantUML](./schemas/to-be/er-diagram.puml).
 ![ER-диаграмма To-Be](./schemas/to-be/er-diagram.png)
 
+Примечание по миграции устройств:
+
+- Поле `protocol` в Device Service используется для маршрутизации команд: HTTP/MQTT.
+
 # Задание 4. Создание и документирование API
 
 ### 1. Тип API
 
-Укажите, какой тип API вы будете использовать для взаимодействия микросервисов. Объясните своё решение.
+Для синхронного взаимодействия используем **REST (HTTP/JSON)** — просто, понятно, удобно для MVP и для интеграции через API Gateway.
+
+Для асинхронных интеграций (события домена) используем **RabbitMQ + AsyncAPI** — чтобы сервисам не нужно было “ждать ответ” и чтобы проще пережить переходный период с монолитом.
 
 ### 2. Документация API
 
-Здесь приложите ссылки на документацию API для микросервисов, которые вы спроектировали в первой части проектной работы. Для документирования используйте Swagger/OpenAPI или AsyncAPI.
+OpenAPI (REST):
+
+- Device Service: [`docs/api/device-service.openapi.yaml`](./docs/api/device-service.openapi.yaml)
+- Telemetry Service: [`docs/api/telemetry-service.openapi.yaml`](./docs/api/telemetry-service.openapi.yaml)
+- Smart Home Monolith (legacy): [`docs/api/smart-home-monolith.openapi.yaml`](./docs/api/smart-home-monolith.openapi.yaml)
+- Temperature API (external, переходный период): [`docs/api/temperature-api.openapi.yaml`](./docs/api/temperature-api.openapi.yaml)
+
+AsyncAPI (events / RabbitMQ):
+
+- Events: [`docs/api/events.asyncapi.yaml`](./docs/api/events.asyncapi.yaml)
+
+Примечание по миграции устройств:
+
+- Для legacy устройств отопления на переходный период используется `legacy_sensor_id`: команды проксируются в монолит через `PATCH /api/v1/sensors/{id}/value`.
 
 # Задание 5. Работа с docker и docker-compose
 

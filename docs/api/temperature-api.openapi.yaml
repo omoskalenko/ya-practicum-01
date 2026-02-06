@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info:
+  title: Temperature API (external, training)
+  version: 1.0.0
+  description: >
+    Внешний сервис температуры, используется монолитом и Telemetry Service на переходный период.
+servers:
+  - url: http://temperature-api:8081
+paths:
+  /temperature:
+    get:
+      summary: Get random temperature by location (and/or sensorId)
+      parameters:
+        - name: location
+          in: query
+          required: false
+          schema: { type: string, example: "Living Room" }
+        - name: sensorId
+          in: query
+          required: false
+          schema: { type: string, example: "1" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  location: { type: string }
+                  sensorId: { type: string }
+                  value: { type: number }
+                  unit: { type: string, example: "C" }
+                  status: { type: string, example: "active" }
+                  timestamp: { type: string, format: date-time }
+

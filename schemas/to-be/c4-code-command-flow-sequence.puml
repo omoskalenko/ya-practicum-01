@@ -25,7 +25,7 @@ alt Устройство уже мигрировано (direct control)
   Device --> DevSvc: ACK
   DevSvc -> MQ: publish device.command_sent
 else Устройство legacy отопления (через монолит)
-  DevSvc -> Monolith: PATCH /heating/{sensorId}\n{status: active}
+  DevSvc -> Monolith: PATCH /api/v1/sensors/{sensorId}/value\n{value: 1, status: "active"}
   Monolith -> MonolithDB: UPDATE sensor status
   MonolithDB --> Monolith: OK
   Monolith --> DevSvc: 200 OK
