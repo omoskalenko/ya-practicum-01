@@ -1,0 +1,105 @@
+@startuml C4_Code_Device_Service_Classes
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Диаграмма классов - Device Service (Java)
+
+skinparam componentStyle rectangle
+
+package "Device Service" {
+    
+    class DeviceController {
+        -deviceService: DeviceService
+        -commandService: CommandService
+        +createDevice(request): ResponseEntity<Device>
+        +getDevice(id): ResponseEntity<Device>
+        +getAllDevices(userId): ResponseEntity<List<Device>>
+        +sendCommand(deviceId, command): ResponseEntity
+    }
+    
+    class DeviceService {
+        -deviceRepository: DeviceRepository
+        -eventPublisher: EventPublisher
+        -monolithClient: MonolithClient
+        +registerDevice(device): Device
+        +getDevice(id): Device
+        +getUserDevices(userId): List<Device>
+        +deleteDevice(id): void
+    }
+    
+    class CommandService {
+        -deviceRepository: DeviceRepository
+        -eventPublisher: EventPublisher
+        +sendCommand(deviceId, command): void
+        -sendToDevice(device, command): void
+    }
+    
+    interface DeviceRepository {
+        +save(device): Device
+        +findById(id): Optional<Device>
+        +findByUserId(userId): List<Device>
+        +deleteById(id): void
+    }
+    
+    class Device {
+        -id: Long
+        -userId: Long
+        -name: String
+        -type: DeviceType
+        -status: DeviceStatus
+        -protocol: String
+        -location: String
+        -createdAt: LocalDateTime
+    }
+    
+    enum DeviceType {
+        HEATING
+        LIGHTING
+        GATE
+        CAMERA
+    }
+    
+    enum DeviceStatus {
+        ONLINE
+        OFFLINE
+        ACTIVE
+        INACTIVE
+    }
+    
+    class EventPublisher {
+        -rabbitTemplate: RabbitTemplate
+        +publishDeviceRegistered(device): void
+        +publishCommandSent(deviceId, command): void
+    }
+    
+    class MonolithClient {
+        -restTemplate: RestTemplate
+        +syncDevice(device): void
+    }
+}
+
+DeviceController --> DeviceService: uses
+DeviceController --> CommandService: uses
+DeviceService --> DeviceRepository: uses
+DeviceService --> EventPublisher: uses
+DeviceService --> MonolithClient: uses
+CommandService --> DeviceRepository: uses
+CommandService --> EventPublisher: uses
+
+Device --> DeviceType: has
+Device --> DeviceStatus: has
+
+note right of DeviceService
+  Основная бизнес-логика:
+  - Регистрация устройств
+  - Синхронизация с монолитом
+  - Публикация событий
+end note
+
+note right of CommandService
+  Отправка команд устройствам:
+  - turn_on
+  - turn_off
+  - set_value
+end note
+
+@enduml

@@ -1,0 +1,73 @@
+@startuml C4_Code_Telemetry_Service_Classes
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Диаграмма классов - Telemetry Service (Python)
+
+skinparam componentStyle rectangle
+
+package "Telemetry Service" {
+    
+    class TelemetryAPI {
+        -telemetry_service: TelemetryService
+        +get_telemetry(device_id, from_date, to_date): List[TelemetryData]
+        +get_latest(device_id): TelemetryData
+        +receive_telemetry(data): Response
+    }
+    
+    class TelemetryService {
+        -repository: TelemetryRepository
+        -temperature_api_client: TemperatureAPIClient
+        +save_telemetry(data): TelemetryData
+        +get_device_telemetry(device_id, from_date, to_date): List[TelemetryData]
+        +get_latest_telemetry(device_id): TelemetryData
+        -fetch_from_legacy_api(device_id): TelemetryData
+    }
+    
+    class EventConsumer {
+        -telemetry_service: TelemetryService
+        +on_device_registered(event): void
+        +consume_messages(): void
+    }
+    
+    class TelemetryRepository {
+        -session: Session
+        +save(telemetry): TelemetryData
+        +find_by_device(device_id, from_date, to_date): List[TelemetryData]
+        +find_latest(device_id): TelemetryData
+    }
+    
+    class TelemetryData {
+        +id: int
+        +device_id: int
+        +metric_name: str
+        +value: float
+        +unit: str
+        +timestamp: datetime
+    }
+    
+    class TemperatureAPIClient {
+        -base_url: str
+        +get_temperature(device_id): dict
+    }
+}
+
+TelemetryAPI --> TelemetryService: uses
+EventConsumer --> TelemetryService: uses
+TelemetryService --> TelemetryRepository: uses
+TelemetryService --> TemperatureAPIClient: uses (legacy)
+TelemetryRepository --> TelemetryData: manages
+
+note right of TelemetryService
+  Основная логика:
+  - Сохранение телеметрии
+  - Получение истории
+  - Интеграция с legacy API
+end note
+
+note right of EventConsumer
+  Слушает события:
+  - device.registered
+  Запускается в отдельном потоке
+end note
+
+@enduml

@@ -1,0 +1,18 @@
+@startuml C4_Context_ToBeSystem
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Контекст системы - Целевая экосистема "Тёплый дом" (To-Be)
+
+Person(user, "Пользователь", "Владелец дома, самостоятельно подключает устройства, управляет ими, просматривает телеметрию, настраивает сценарии")
+
+System(smart_home_ecosystem, "Экосистема Умного Дома", "Микросервисная SaaS платформа для управления IoT устройствами: отопление, освещение, ворота, камеры")
+
+System_Ext(iot_devices, "IoT Устройства", "Датчики и исполнительные устройства различных типов с поддержкой MQTT, HTTP протоколов")
+System_Ext(payment_gateway, "Payment Gateway", "Внешний платёжный шлюз (Stripe/PayPal)")
+
+Rel(user, smart_home_ecosystem, "Самостоятельно регистрирует устройства, управляет ими, просматривает телеметрию, настраивает сценарии, оплачивает подписку", "HTTPS/REST")
+Rel(smart_home_ecosystem, iot_devices, "Отправляет команды управления", "MQTT/HTTP")
+Rel(iot_devices, smart_home_ecosystem, "Отправляет телеметрию и статусы устройств", "MQTT/HTTP")
+Rel(smart_home_ecosystem, payment_gateway, "Обрабатывает платежи за подписку (future)", "HTTPS/REST")
+
+@enduml

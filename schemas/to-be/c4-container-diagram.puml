@@ -1,0 +1,132 @@
+@startuml C4_Container_Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+
+title Диаграмма контейнеров - Целевая микросервисная архитектура "Тёплый дом"
+
+Person(user, "Пользователь", "Владелец дома, самостоятельно подключает устройства")
+
+System_Boundary(smartHomeSystem, "Экосистема Умного Дома") {
+    
+    Container(api_gateway, "API Gateway", "Kong/Nginx", "Единая точка входа, маршрутизация, аутентификация")
+    
+    ContainerQueue(message_broker, "Message Broker", "RabbitMQ", "Асинхронное взаимодействие между сервисами")
+    
+      ' Переходный период: Legacy Monolith
+    Container_Boundary(legacy_context, "Legacy Heating Context (переходный период)") {
+        Container(monolith, "Smart Home Monolith", "Go, Gin", "Управление отоплением (legacy)")
+        ContainerDb(monolith_db, "Monolith DB", "PostgreSQL", "Данные отопления (legacy)")
+    }
+
+    ' MVP: Telemetry Context
+    Container_Boundary(telemetry_context, "Telemetry Context (MVP)") {
+        Container(telemetry_service, "Telemetry Service", "Python", "Сбор и хранение телеметрии от устройств")
+        ContainerDb(telemetry_db, "Telemetry DB", "PostgreSQL", "Временные ряды телеметрии")
+    }
+
+    ' MVP: Device Management Context
+    Container_Boundary(device_context, "Device Management Context (MVP)") {
+        Container(device_service, "Device Service", "Java", "Управление устройствами: регистрация, метаданные, команды")
+        ContainerDb(device_db, "Device DB", "PostgreSQL", "Метаданные и состояния устройств")
+    }
+    
+
+  
+    
+    ' Future: Automation Context
+    Container_Boundary(automation_context, "Automation Context (future)") {
+        Container(automation_service, "Automation Service", "Java/Kotlin", "Сценарии и правила автоматизации")
+        ContainerDb(automation_db, "Automation DB", "PostgreSQL", "Правила и сценарии")
+    }
+    
+    ' Future: Billing Context
+    Container_Boundary(billing_context, "Billing Context (future)") {
+        Container(billing_service, "Billing Service", "Go", "Управление подписками и платежами")
+        ContainerDb(billing_db, "Billing DB", "PostgreSQL", "Подписки и платежи")
+    }
+    
+    ' Future: Identity Context
+    Container_Boundary(identity_context, "Identity & Access Context (future)") {
+        Container(identity_service, "Identity Service", "Go", "Управление пользователями и доступом")
+        ContainerDb(identity_db, "Identity DB", "PostgreSQL", "Пользователи и права доступа")
+    }
+}
+
+System_Ext(temperature_api, "Temperature API", "Внешний сервис телеметрии (legacy)")
+System_Ext(iot_devices, "IoT Устройства", "Датчики и исполнительные устройства")
+System_Ext(payment_gateway, "Payment Gateway", "Платёжный шлюз (Stripe/PayPal)")
+
+' Пользователь -> API Gateway
+Rel(user, api_gateway, "HTTPS/REST", "Управляет устройствами, просматривает телеметрию")
+
+' API Gateway -> MVP сервисы
+Rel(api_gateway, device_service, "Управление устройствами", "HTTP/REST")
+Rel(api_gateway, telemetry_service, "Запросы телеметрии", "HTTP/REST")
+Rel(api_gateway, monolith, "Управление отоплением (legacy)", "HTTP/REST")
+
+' API Gateway -> Future сервисы
+Rel(api_gateway, automation_service, "Управление сценариями", "HTTP/REST")
+Rel(api_gateway, billing_service, "Подписки и платежи", "HTTP/REST")
+Rel(api_gateway, identity_service, "Аутентификация", "HTTP/REST")
+
+' Device Management Context
+Rel(device_service, device_db, "Читает/пишет", "SQL")
+Rel(device_service, message_broker, "Публикует device.* события", "AMQP")
+Rel(device_service, iot_devices, "Отправляет команды", "HTTP/MQTT")
+
+' Telemetry Context
+Rel(telemetry_service, telemetry_db, "Записывает временные ряды", "SQL")
+Rel(telemetry_service, message_broker, "Подписан на device.registered", "AMQP")
+Rel(iot_devices, telemetry_service, "Отправляет телеметрию", "HTTP/MQTT")
+
+' Legacy Monolith (переходный период)
+Rel(monolith, monolith_db, "Читает/пишет", "SQL")
+Rel(monolith, message_broker, "Публикует события", "AMQP")
+Rel(monolith, temperature_api, "Получает температуру", "HTTP")
+
+' Automation Context (future)
+Rel(automation_service, automation_db, "Читает/пишет правила", "SQL")
+Rel(automation_service, message_broker, "Подписан на события", "AMQP")
+Rel(automation_service, device_service, "Выполняет команды", "HTTP/REST")
+Rel(automation_service, telemetry_service, "Читает телеметрию", "HTTP/REST")
+
+' Billing Context (future)
+Rel(billing_service, billing_db, "Читает/пишет подписки", "SQL")
+Rel(billing_service, payment_gateway, "Обработка платежей", "HTTPS/REST")
+Rel(billing_service, message_broker, "Публикует billing.* события", "AMQP")
+Rel(device_service, billing_service, "Проверка лимитов", "HTTP/REST")
+
+' Identity Context (future)
+Rel(identity_service, identity_db, "Читает/пишет пользователей", "SQL")
+Rel(identity_service, message_broker, "Публикует user.* события", "AMQP")
+
+' Взаимодействие для плавного перехода (пунктиром)
+Rel(device_service, monolith, "Синхронизация данных", "HTTP/REST")
+Rel(temperature_api, telemetry_service, "Получает данные", "HTTP")
+Rel(monolith, device_service, "Читает новые устройства", "HTTP/REST")
+
+' ' Стилизация Future элементов
+' UpdateElementStyle(automation_service, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+' UpdateElementStyle(automation_db, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+' UpdateElementStyle(billing_service, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+' UpdateElementStyle(billing_db, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+' UpdateElementStyle(identity_service, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+' UpdateElementStyle(identity_db, $fontColor="grey", $borderColor="grey", $borderStyle="dashed")
+
+' UpdateRelStyle(api_gateway, automation_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(api_gateway, billing_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(api_gateway, identity_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(automation_service, automation_db, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(automation_service, message_broker, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(automation_service, device_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(automation_service, telemetry_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(billing_service, billing_db, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(billing_service, payment_gateway, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(billing_service, message_broker, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(device_service, billing_service, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(identity_service, identity_db, $lineColor="grey", $lineStyle="dashed")
+' UpdateRelStyle(identity_service, message_broker, $lineColor="grey", $lineStyle="dashed")
+
+' SHOW_LEGEND()
+
+@enduml

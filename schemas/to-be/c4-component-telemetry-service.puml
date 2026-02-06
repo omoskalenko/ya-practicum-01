@@ -1,0 +1,47 @@
+@startuml C4_Component_Telemetry_Service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+
+title Диаграмма компонентов - Telemetry Service (Python)
+
+Container_Boundary(telemetry_service, "Telemetry Service") {
+    Component(telemetry_api, "Telemetry API", "FastAPI/Flask", "REST API для получения телеметрии устройств")
+    
+    Component(telemetry_receiver, "Telemetry Receiver", "HTTP Endpoint", "Принимает телеметрию от устройств")
+    
+    Component(telemetry_service_comp, "Telemetry Service", "Service Layer", "Сохранение и получение телеметрических данных")
+    
+    Component(event_consumer, "Event Consumer", "RabbitMQ Consumer", "Слушает события из брокера")
+    
+    Component(telemetry_repository, "Telemetry Repository", "SQLAlchemy", "Доступ к временным рядам в БД")
+}
+
+ContainerDb(telemetry_db, "Telemetry DB", "PostgreSQL", "Временные ряды телеметрии")
+Container(message_broker, "Message Broker", "RabbitMQ", "Брокер сообщений")
+Container(api_gateway, "API Gateway", "Kong/Nginx", "API Gateway")
+System_Ext(iot_devices, "IoT Devices", "Физические устройства")
+System_Ext(old_iot_devices, "IoT Devices", "Тепловые датчики")
+
+System_Ext(temperature_api, "Temperature API", "Внешний API (переходный)")
+
+' Входящие запросы
+Rel(api_gateway, telemetry_api, "GET /telemetry", "HTTP/REST")
+Rel(iot_devices, telemetry_receiver, "POST /telemetry", "HTTP/MQTT")
+Rel(message_broker, event_consumer, "device.registered", "AMQP")
+
+' Внутренние взаимодействия
+Rel(telemetry_api, telemetry_service_comp, "Получить данные", "Python function")
+Rel(telemetry_receiver, telemetry_service_comp, "Сохранить данные", "Python function")
+Rel(event_consumer, telemetry_service_comp, "Начать сбор телеметрии", "Python function")
+
+Rel(telemetry_service_comp, telemetry_repository, "Сохранить/получить", "SQLAlchemy")
+
+' Внешние взаимодействия
+Rel(telemetry_repository, telemetry_db, "SQL запросы", "PostgreSQL")
+
+' Переходный период
+Rel(telemetry_service_comp, temperature_api, "Получает данные (переходный)", "HTTP", "dashed")
+Rel(temperature_api, old_iot_devices, "Получает данные (переходный)", "HTTP", "dashed")
+
+
+@enduml
