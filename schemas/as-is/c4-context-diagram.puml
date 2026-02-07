@@ -1,0 +1,19 @@
+@startuml C4_Context_Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+
+title Контекст системы - Монолитное приложение "Тёплый дом" (As-Is)
+
+Person(user, "Пользователь", "Владелец дома, просматривает температуру и управляет отоплением")
+
+System(smart_home_monolith, "Система Умный Дом", "Монолитное приложение на Go с PostgreSQL для мониторинга температуры и управления отоплением")
+
+System_Ext(temperature_api, "Temperature API", "Внешний сервис для получения данных о температуре от физических датчиков")
+System_Ext(iot_devices, "IoT Устройства", "Физические датчики температуры и реле управления отоплением")
+
+Rel(user, smart_home_monolith, "Просматривает температуру, включает/выключает отопление", "HTTPS/REST")
+Rel(smart_home_monolith, temperature_api, "Запрашивает актуальные данные о температуре", "HTTP")
+Rel(iot_devices, smart_home_monolith, "Регистрируются в системе", "HTTPS/REST")
+Rel(temperature_api, iot_devices, "Собирает телеметрию", "proprietary")
+
+@enduml

@@ -1,0 +1,47 @@
+@startuml C4_Component_Device_Service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+
+title Диаграмма компонентов - Device Service (Java)
+
+Container_Boundary(device_service, "Device Service") {
+    Component(device_controller, "Device Controller", "REST Controller", "Обрабатывает HTTP запросы: CRUD устройств, отправка команд")
+    
+    Component(device_service_comp, "Device Service", "Service Layer", "Бизнес-логика: регистрация устройств, управление состоянием")
+    
+    Component(command_service, "Command Service", "Service Layer", "Обработка команд для устройств (вкл/выкл)")
+    
+    Component(device_repository, "Device Repository", "JPA Repository", "Доступ к данным устройств в БД")
+    
+    Component(event_publisher, "Event Publisher", "RabbitMQ Producer", "Публикация событий в брокер")
+}
+
+ContainerDb(device_db, "Device DB", "PostgreSQL", "Метаданные устройств")
+Container(message_broker, "Message Broker", "RabbitMQ", "Брокер сообщений")
+Container(api_gateway, "API Gateway", "Kong/Nginx", "API Gateway")
+Container(monolith, "Monolith", "Go", "Монолит (переходный)")
+System_Ext(iot_devices, "IoT Devices", "Физические устройства")
+
+' Входящие запросы
+Rel(api_gateway, device_controller, "HTTP запросы", "HTTP/REST")
+
+' Внутренние взаимодействия
+Rel(device_controller, device_service_comp, "CRUD устройств", "Java method call")
+Rel(device_controller, command_service, "Отправка команд", "Java method call")
+
+Rel(device_service_comp, device_repository, "Сохранить/получить устройство", "JPA")
+Rel(device_service_comp, event_publisher, "device.registered", "Java method call")
+
+Rel(command_service, device_repository, "Получить устройство", "JPA")
+Rel(command_service, iot_devices, "Отправить команду", "HTTP/MQTT")
+Rel(command_service, event_publisher, "device.command_sent", "Java method call")
+
+' Внешние взаимодействия
+Rel(device_repository, device_db, "SQL запросы", "JDBC/SQL")
+Rel(event_publisher, message_broker, "Публикует события", "AMQP")
+
+' Переходный период
+Rel(device_service_comp, monolith, "Синхронизация (переходный)", "HTTP/REST", "dashed")
+
+
+@enduml

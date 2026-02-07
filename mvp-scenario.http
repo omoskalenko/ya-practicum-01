@@ -1,0 +1,150 @@
+# Сквозной сценарий MVP (legacy + migrated)
+# Формат: VS Code REST Client (.http)
+#
+# Как пользоваться:
+# - Открой файл и запускай запросы по очереди ("Send Request")
+# - Переменные ниже можно менять под себя
+#
+
+@house_id = 2f0d2f65-2d03-4f5d-8e9e-7c2d3ad0b9aa
+@base_monolith = http://localhost:8080
+@base_device = http://localhost:8082
+@base_telemetry = http://localhost:8083
+@base_temperature_api = http://localhost:8081
+
+#
+# `apps/smart_home/init.sql` уже создаёт:
+# - legacy sensors в монолите (id=1 Living Room, id=3 Kitchen)
+# - соответствующие legacy devices в device_db:
+#   - 11111111-1111-1111-1111-111111111111 (legacy_sensor_id=1)
+#   - 33333333-3333-3333-3333-333333333333 (legacy_sensor_id=3)
+#
+@legacy_sensor_id = 1
+@legacy_device_id = 11111111-1111-1111-1111-111111111111
+@legacy_kitchen_sensor_id = 3
+@legacy_kitchen_device_id = 33333333-3333-3333-3333-333333333333
+
+
+### 0) Health checks (опционально)
+GET {{base_monolith}}/health
+
+###
+GET {{base_device}}/health
+
+###
+GET {{base_telemetry}}/health
+
+###
+GET {{base_temperature_api}}/health
+
+
+### 1) Проверка: legacy устройства уже есть в списке устройств дома
+GET {{base_device}}/v1/houses/{{house_id}}/devices
+
+
+### 2) Добавляем migrated устройства (примеры)
+# 3.1 Kitchen lighting (migrated, protocol=MQTT)
+# @name registerKitchenLight
+POST {{base_device}}/v1/devices
+Content-Type: application/json
+
+{
+  "house_id": "{{house_id}}",
+  "device_type": "LIGHTING",
+  "serial_number": "SN-KITCHEN-LIGHT-0003",
+  "name": "Kitchen / Light #1",
+  "location": "Kitchen",
+  "protocol": "MQTT"
+}
+
+@kitchen_light_device_id = {{registerKitchenLight.response.body.$.id}}
+
+###
+# 3.2 Living Room temperature (migrated, protocol=HTTP)
+# @name registerLivingRoomTemp
+POST {{base_device}}/v1/devices
+Content-Type: application/json
+
+{
+  "house_id": "{{house_id}}",
+  "device_type": "TEMPERATURE",
+  "serial_number": "SN-LR-TEMP-NEW-0004",
+  "name": "Living Room / New temperature sensor",
+  "location": "Living Room",
+  "protocol": "HTTP"
+}
+
+@new_temp_device_id = {{registerLivingRoomTemp.response.body.$.id}}
+
+
+### 3) Пользователь запрашивает список устройств своего дома
+GET {{base_device}}/v1/houses/{{house_id}}/devices
+
+
+### 4) Эмулируем работу migrated датчика: отправляем телеметрию (температура)
+# @name ingestMigratedTelemetry
+POST {{base_telemetry}}/v1/telemetry
+Content-Type: application/json
+
+{
+  "device_id": "{{new_temp_device_id}}",
+  "metric": "temperature",
+  "value": 24,
+  "unit": "C",
+  "recorded_at": "2026-02-06T10:00:00Z"
+}
+
+###
+POST {{base_telemetry}}/v1/telemetry
+Content-Type: application/json
+
+{
+  "device_id": "{{kitchen_light_device_id}}",
+  "metric": "light_power",
+  "value": 50,
+  "unit": "V",
+  "recorded_at": "2026-02-06T10:00:00Z"
+}
+
+
+### 5) Переходный период: “сырой” ответ Temperature API для legacy сенсора
+GET {{base_temperature_api}}/temperature/{{legacy_sensor_id}}
+
+
+### 6) Пользователь читает telemety через Telemetry Service (единый интерфейс)
+# 7.1 Latest для legacy device (после 1-2 интервалов поллинга: по умолчанию ~10 секунд)
+GET {{base_telemetry}}/v1/telemetry/latest?device_id={{legacy_device_id}}&metric=temperature
+
+###
+# 7.2 Latest для migrated device
+GET {{base_telemetry}}/v1/telemetry/latest?device_id={{new_temp_device_id}}&metric=temperature
+
+###
+# 7.2b Latest для legacy kitchen device (если нужно проверить второй legacy датчик)
+GET {{base_telemetry}}/v1/telemetry/latest?device_id={{legacy_kitchen_device_id}}&metric=temperature
+
+###
+# 7.3 История за интервал времени
+GET {{base_telemetry}}/v1/telemetry?device_id={{new_temp_device_id}}&metric=temperature&from=2026-02-06T09:00:00Z&to=2026-02-06T11:00:00Z&limit=100
+
+
+### 8) Остальные ручки Device Service (опционально)
+# 8.1 Получить устройство по id
+GET {{base_device}}/v1/devices/{{kitchen_light_device_id}}
+
+###
+# 8.2 Patch метаданных/статуса
+PATCH {{base_device}}/v1/devices/{{kitchen_light_device_id}}
+Content-Type: application/json
+
+{
+  "name": "Kitchen / Light #1 (renamed)"
+}
+
+###
+# 8.3 Команда устройству (migrated: routed_to=direct_device, legacy heating: routed_to=legacy_monolith)
+POST {{base_device}}/v1/devices/{{kitchen_light_device_id}}/commands
+Content-Type: application/json
+
+{ "command": "turn_off" }
+

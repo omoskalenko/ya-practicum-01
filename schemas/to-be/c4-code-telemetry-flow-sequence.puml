@@ -1,0 +1,46 @@
+@startuml C4_Code_Telemetry_Flow_Sequence
+
+title Sequence - Телеметрия (migrated + legacy через Temperature API)
+
+actor User as "Пользователь"
+participant APIGW as "API Gateway"
+participant TelSvc as "Telemetry Service (Python)"
+database TelDB as "Telemetry DB"
+participant TempAPI as "Temperature API (legacy)"
+participant Device as "IoT Устройство"
+
+== Сценарий A: устройство мигрировано и пушит телеметрию ==
+
+Device -> TelSvc: POST /telemetry\n{device_id, metric, value, ts}
+TelSvc -> TelDB: INSERT telemetry row
+TelDB --> TelSvc: OK
+TelSvc --> Device: 201 Created
+
+== Сценарий B: устройство legacy, телеметрия доступна только через Temperature API ==
+
+note over TempAPI,Device
+Legacy устройства ещё не отправляют телеметрию\nв Telemetry Service напрямую.
+Telemetry Service использует Temperature API\nкак источник данных на переходный период.
+end note
+
+== Запрос телеметрии пользователем ==
+
+User -> APIGW: GET /telemetry?device_id={id}&from=...&to=...
+APIGW -> TelSvc: HTTP GET /telemetry?...
+
+TelSvc -> TelDB: SELECT telemetry by device_id + range
+alt Данные есть (устройство мигрировано / данные уже загружены)
+  TelDB --> TelSvc: rows
+else Данных нет или они устарели (legacy устройство)
+  TelDB --> TelSvc: empty/stale
+  TelSvc -> TempAPI: GET /temperature?device_id={id}
+  TempAPI --> TelSvc: {value, ts}
+  TelSvc -> TelDB: INSERT fetched telemetry (cache)
+  TelDB --> TelSvc: OK
+end
+
+TelSvc --> APIGW: 200 OK [telemetry]
+APIGW --> User: 200 OK [telemetry]
+
+@enduml
+

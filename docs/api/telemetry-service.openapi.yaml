@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: Telemetry Service API
+  version: 1.0.0
+  description: >
+    API микросервиса телеметрии (Telemetry Context).
+    Migrated-устройства пушат телеметрию напрямую. Для legacy устройств сервис может
+    читать данные из Temperature API и кешировать их в Telemetry DB.
+servers:
+  - url: http://telemetry-service:8083
+tags:
+  - name: Ingestion
+  - name: Query
+paths:
+  /v1/telemetry:
+    post:
+      tags: [Ingestion]
+      summary: Ingest telemetry datapoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryIngestRequest'
+            examples:
+              temp:
+                value:
+                  device_id: "6c5aa3b9-6a33-4f5c-a3af-2d2d9af4e321"
+                  metric: "temperature"
+                  value: 22.5
+                  unit: "C"
+                  recorded_at: "2026-02-06T10:00:00Z"
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryData'
+        '400':
+          description: Validation error
+    get:
+      tags: [Query]
+      summary: Query telemetry by device and time range
+      parameters:
+        - $ref: '#/components/parameters/deviceIdQuery'
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: metric
+          in: query
+          required: false
+          schema: { type: string, example: "temperature" }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryData'
+  /v1/telemetry/latest:
+    get:
+      tags: [Query]
+      summary: Get latest telemetry datapoint for device
+      parameters:
+        - $ref: '#/components/parameters/deviceIdQuery'
+        - name: metric
+          in: query
+          required: true
+          schema: { type: string, example: "temperature" }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryData'
+        '404':
+          description: Not found
+components:
+  parameters:
+    deviceIdQuery:
+      name: device_id
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    TelemetryIngestRequest:
+      type: object
+      required: [device_id, metric, value, recorded_at]
+      properties:
+        device_id: { type: string, format: uuid }
+        metric: { type: string, example: "temperature" }
+        value: { type: number }
+        unit: { type: string, nullable: true, example: "C" }
+        recorded_at: { type: string, format: date-time }
+    TelemetryData:
+      type: object
+      required: [id, device_id, metric, value, recorded_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        device_id: { type: string, format: uuid }
+        metric: { type: string }
+        value: { type: number }
+        unit: { type: string, nullable: true }
+        recorded_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+

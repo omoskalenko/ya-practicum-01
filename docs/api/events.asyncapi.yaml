@@ -1,0 +1,80 @@
+asyncapi: 2.6.0
+info:
+  title: Smart Home Events (RabbitMQ)
+  version: 1.0.0
+  description: >
+    Асинхронные события между сервисами. Используем для интеграции и ослабления связности
+    на переходный период (Strangler pattern).
+servers:
+  rabbitmq:
+    url: amqp://rabbitmq:5672
+    protocol: amqp
+channels:
+  device.registered:
+    description: Device Service publishes when a device is registered
+    publish:
+      message:
+        $ref: '#/components/messages/DeviceRegistered'
+  device.command_sent:
+    description: Device Service publishes when a command was routed/sent
+    publish:
+      message:
+        $ref: '#/components/messages/DeviceCommandSent'
+  telemetry.data_saved:
+    description: Telemetry Service publishes when telemetry is stored
+    publish:
+      message:
+        $ref: '#/components/messages/TelemetryDataSaved'
+  heating.status_changed:
+    description: Monolith publishes when legacy heating status changed (transition period)
+    publish:
+      message:
+        $ref: '#/components/messages/HeatingStatusChanged'
+components:
+  messages:
+    DeviceRegistered:
+      name: DeviceRegistered
+      payload:
+        type: object
+        properties:
+          event: { type: string, example: "device.registered" }
+          device_id: { type: string, format: uuid }
+          house_id: { type: string, format: uuid }
+          device_type: { type: string }
+          serial_number: { type: string }
+          legacy_sensor_id: { type: integer, nullable: true }
+          occurred_at: { type: string, format: date-time }
+    DeviceCommandSent:
+      name: DeviceCommandSent
+      payload:
+        type: object
+        properties:
+          event: { type: string, example: "device.command_sent" }
+          device_id: { type: string, format: uuid }
+          command: { type: string }
+          value: { type: number, nullable: true }
+          routed_to: { type: string, enum: [direct_device, legacy_monolith] }
+          occurred_at: { type: string, format: date-time }
+    TelemetryDataSaved:
+      name: TelemetryDataSaved
+      payload:
+        type: object
+        properties:
+          event: { type: string, example: "telemetry.data_saved" }
+          telemetry_id: { type: string, format: uuid }
+          device_id: { type: string, format: uuid }
+          metric: { type: string }
+          value: { type: number }
+          unit: { type: string, nullable: true }
+          recorded_at: { type: string, format: date-time }
+          occurred_at: { type: string, format: date-time }
+    HeatingStatusChanged:
+      name: HeatingStatusChanged
+      payload:
+        type: object
+        properties:
+          legacy_sensor_id: { type: integer }
+          status: { type: string, example: "active" }
+          value: { type: number }
+          at: { type: string, format: date-time }
+

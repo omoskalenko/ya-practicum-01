@@ -1,0 +1,93 @@
+@startuml ER_ToBe
+
+title ER-диаграмма To-Be (логическая модель данных)
+
+hide circle
+skinparam linetype ortho
+
+' Основные сущности экосистемы (логическая модель; физически в микросервисах БД разделены)
+
+entity "users" as users {
+  * id : uuid <<PK>>
+  --
+  * email : varchar <<UQ>>
+  * password_hash : varchar
+  name : varchar
+  created_at : timestamp
+}
+
+entity "houses" as houses {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK>>
+  name : varchar
+  address : varchar
+  timezone : varchar
+  created_at : timestamp
+}
+
+entity "modules" as modules {
+  * id : uuid <<PK>>
+  --
+  * house_id : uuid <<FK>>
+  module_type : varchar
+  status : varchar
+  installed_at : timestamp
+}
+
+entity "device_types" as device_types {
+  * id : uuid <<PK>>
+  --
+  * code : varchar <<UQ>>
+  name : varchar
+  category : varchar
+}
+
+entity "devices" as devices {
+  * id : uuid <<PK>>
+  --
+  * house_id : uuid <<FK>>
+  module_id : uuid <<FK>>
+  * device_type_id : uuid <<FK>>
+  serial_number : varchar <<UQ>>
+  name : varchar
+  location : varchar
+  protocol : varchar
+  legacy_sensor_id : int
+  status : varchar
+  last_seen_at : timestamp
+  created_at : timestamp
+}
+
+entity "telemetry_data" as telemetry {
+  * id : bigserial <<PK>>
+  --
+  * device_id : uuid <<FK>>
+  metric_name : varchar
+  value : numeric
+  unit : varchar
+  recorded_at : timestamp
+}
+
+' Связи
+users ||--o{ houses : owns
+houses ||--o{ modules : contains
+houses ||--o{ devices : contains
+modules ||--o{ devices : includes
+device_types ||--o{ devices : typed_as
+devices ||--o{ telemetry : produces
+
+note right of houses
+  MVP: один пользователь -> много домов.
+  Future: общий доступ (many-to-many) можно
+  сделать через таблицу house_users.
+end note
+
+note right of devices
+  protocol: используется для migrated устройств (как отправлять команды: HTTP/MQTT).
+  legacy_sensor_id: ссылка на ID сенсора в монолите на переходный период
+  (если команды/данные проксируются через legacy API).
+end note
+
+@enduml
+

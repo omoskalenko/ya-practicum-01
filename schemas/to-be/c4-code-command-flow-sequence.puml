@@ -1,0 +1,46 @@
+@startuml C4_Code_Command_Flow_Sequence
+
+title Sequence - Выполнение команды устройству (переходный период)
+
+actor User as "Пользователь"
+participant APIGW as "API Gateway"
+participant DevSvc as "Device Service (Java)"
+participant DevRepo as "Device Repository"
+database DevDB as "Device DB"
+participant MQ as "RabbitMQ"
+participant Monolith as "Smart Home Monolith (legacy heating)"
+database MonolithDB as "Monolith DB"
+participant Device as "IoT Устройство"
+
+User -> APIGW: POST /devices/{id}/commands\n{command: turn_on}
+APIGW -> DevSvc: HTTP POST /devices/{id}/commands
+
+DevSvc -> DevRepo: findById(id)
+DevRepo -> DevDB: SELECT device
+DevDB --> DevRepo: device
+DevRepo --> DevSvc: device(type, flags)
+
+alt Устройство уже мигрировано (direct control)
+  DevSvc -> Device: send command (HTTP/MQTT)
+  Device --> DevSvc: ACK
+  DevSvc -> MQ: publish device.command_sent
+else Устройство legacy отопления (через монолит)
+  DevSvc -> Monolith: PATCH /api/v1/sensors/{sensorId}/value\n{value: 1, status: "active"}
+  Monolith -> MonolithDB: UPDATE sensor status
+  MonolithDB --> Monolith: OK
+  Monolith --> DevSvc: 200 OK
+  Monolith -> MQ: publish heating.status_changed
+  DevSvc -> MQ: publish device.command_sent
+end
+
+DevSvc --> APIGW: 200 OK
+APIGW --> User: 200 OK
+
+note over Device,MQ
+Телеметрия после выполнения команды:
+- migrated device: отправляет телеметрию в Telemetry Service (или в брокер)
+- legacy device: телеметрия остаётся в Temperature API до миграции
+end note
+
+@enduml
+
