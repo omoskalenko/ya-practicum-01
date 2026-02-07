@@ -7,17 +7,43 @@ info:
 servers:
   - url: http://temperature-api:8081
 paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
   /temperature:
     get:
       summary: Get random temperature by location (and/or sensorId)
       parameters:
         - name: location
           in: query
-          required: false
+          required: true
           schema: { type: string, example: "Living Room" }
-        - name: sensorId
-          in: query
-          required: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  location: { type: string }
+                  sensor_id: { type: string }
+                  value: { type: number }
+                  unit: { type: string, example: "°C" }
+                  status: { type: string, example: "active" }
+                  timestamp: { type: string, format: date-time }
+                  sensor_type: { type: string, example: "temperature" }
+                  description: { type: string }
+  /temperature/{id}:
+    get:
+      summary: Get random temperature by sensor id
+      parameters:
+        - name: id
+          in: path
+          required: true
           schema: { type: string, example: "1" }
       responses:
         '200':
@@ -28,9 +54,11 @@ paths:
                 type: object
                 properties:
                   location: { type: string }
-                  sensorId: { type: string }
+                  sensor_id: { type: string }
                   value: { type: number }
-                  unit: { type: string, example: "C" }
+                  unit: { type: string, example: "°C" }
                   status: { type: string, example: "active" }
                   timestamp: { type: string, format: date-time }
+                  sensor_type: { type: string, example: "temperature" }
+                  description: { type: string }
 

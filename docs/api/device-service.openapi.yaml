@@ -7,7 +7,7 @@ info:
     Используется UI/API Gateway и другими сервисами. На переходный период часть команд
     (legacy heating) проксируются в монолит.
 servers:
-  - url: http://device-service:8080
+  - url: http://device-service:8082
 tags:
   - name: Devices
   - name: Commands
@@ -29,6 +29,7 @@ paths:
                   device_type: HEATING
                   serial_number: "SN-HEAT-0001"
                   name: "Heating relay"
+                  location: "Living Room"
                   protocol: "HTTP"
                   legacy_sensor_id: 1
       responses:
@@ -150,10 +151,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         house_id: { type: string, format: uuid }
-        module_id: { type: string, format: uuid, nullable: true }
         device_type: { $ref: '#/components/schemas/DeviceType' }
         serial_number: { type: string }
         name: { type: string, nullable: true }
+        location: { type: string, nullable: true, example: "Kitchen" }
         protocol:
           allOf:
             - $ref: '#/components/schemas/DeviceProtocol'
@@ -176,6 +177,7 @@ components:
         device_type: { $ref: '#/components/schemas/DeviceType' }
         serial_number: { type: string }
         name: { type: string }
+        location: { type: string, nullable: true, example: "Living Room" }
         protocol:
           allOf:
             - $ref: '#/components/schemas/DeviceProtocol'
@@ -194,6 +196,7 @@ components:
       type: object
       properties:
         name: { type: string }
+        location: { type: string }
         status: { $ref: '#/components/schemas/DeviceStatus' }
     CommandRequest:
       type: object

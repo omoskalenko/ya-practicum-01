@@ -51,6 +51,7 @@ entity "devices" as devices {
   * device_type_id : uuid <<FK>>
   serial_number : varchar <<UQ>>
   name : varchar
+  location : varchar
   protocol : varchar
   legacy_sensor_id : int
   status : varchar

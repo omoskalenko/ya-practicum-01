@@ -37,30 +37,37 @@ components:
       payload:
         type: object
         properties:
+          event: { type: string, example: "device.registered" }
           device_id: { type: string, format: uuid }
           house_id: { type: string, format: uuid }
           device_type: { type: string }
           serial_number: { type: string }
-          created_at: { type: string, format: date-time }
+          legacy_sensor_id: { type: integer, nullable: true }
+          occurred_at: { type: string, format: date-time }
     DeviceCommandSent:
       name: DeviceCommandSent
       payload:
         type: object
         properties:
+          event: { type: string, example: "device.command_sent" }
           device_id: { type: string, format: uuid }
           command: { type: string }
+          value: { type: number, nullable: true }
           routed_to: { type: string, enum: [direct_device, legacy_monolith] }
-          at: { type: string, format: date-time }
+          occurred_at: { type: string, format: date-time }
     TelemetryDataSaved:
       name: TelemetryDataSaved
       payload:
         type: object
         properties:
+          event: { type: string, example: "telemetry.data_saved" }
+          telemetry_id: { type: string, format: uuid }
           device_id: { type: string, format: uuid }
-          metric_name: { type: string }
+          metric: { type: string }
           value: { type: number }
-          unit: { type: string }
+          unit: { type: string, nullable: true }
           recorded_at: { type: string, format: date-time }
+          occurred_at: { type: string, format: date-time }
     HeatingStatusChanged:
       name: HeatingStatusChanged
       payload:
